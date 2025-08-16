@@ -1,0 +1,173 @@
+# Self-Penetration Avoidance Configuration for CharMorph-Vitruvian
+
+collision_avoidance:
+  enabled: true
+  
+  # Detection settings
+  detection:
+    threshold: 0.002  # Distance threshold for penetration detection (in Blender units)
+    method: "bvh_tree"  # Detection method: "bvh_tree", "kdtree", or "raycasting"
+    sampling_rate: 1.0  # Percentage of vertices to sample (1.0 = all vertices)
+  
+  # Correction settings
+  correction:
+    strength: 0.3  # Correction strength (0.0-1.0)
+    max_iterations: 3  # Maximum correction iterations
+    convergence_threshold: 0.001  # Stop when improvements are smaller than this
+    
+  # Smoothing settings
+  smoothing:
+    enabled: true
+    factor: 0.2  # Smoothing strength (0.0-1.0)
+    iterations: 1  # Number of smoothing passes
+    neighbor_influence: 0.3  # How much neighbors affect smoothing
+  
+  # Real-time processing
+  real_time:
+    enabled: false  # Enable real-time collision checking during animation
+    frame_skip: 2  # Check every N frames (for performance)
+    auto_fix: true  # Automatically fix penetrations when detected
+  
+  # Collision zones configuration
+  zones:
+    arms_torso:
+      enabled: true
+      priority: 1
+      threshold_override: 0.003  # Zone-specific threshold
+      description: "Arms intersecting with torso"
+      bone_groups: 
+        - "upper_arm"
+        - "forearm" 
+        - "hand"
+      target_groups:
+        - "chest"
+        - "spine"
+        - "ribs"
+      
+    legs_torso:
+      enabled: true
+      priority: 1
+      threshold_override: 0.003
+      description: "Legs intersecting with torso/pelvis"
+      bone_groups:
+        - "thigh"
+        - "shin"
+        - "foot"
+      target_groups:
+        - "pelvis"
+        - "spine"
+        - "stomach"
+    
+    arms_legs:
+      enabled: true
+      priority: 2
+      threshold_override: 0.002
+      description: "Arms intersecting with legs"
+      bone_groups:
+        - "upper_arm"
+        - "forearm"
+        - "hand"
+      target_groups:
+        - "thigh"
+        - "shin"
+    
+    facial_features:
+      enabled: true
+      priority: 3
+      threshold_override: 0.001
+      description: "Facial features self-intersection"
+      bone_groups:
+        - "jaw"
+        - "tongue"
+        - "lips"
+      target_groups:
+        - "head"
+        - "neck"
+        - "face"
+  
+  # Morph-specific constraints
+  morph_constraints:
+    # Body morphs that are prone to causing penetrations
+    "Fat_Stomach":
+      max_safe_value: 0.8  # Limit this morph to prevent penetrations
+      collision_zones: ["arms_torso"]
+      
+    "Fat_Butt":
+      max_safe_value: 0.9
+      collision_zones: ["arms_legs", "legs_torso"]
+      
+    "Muscle_Chest":
+      max_safe_value: 1.0  # This morph is generally safe
+      collision_zones: ["arms_torso"]
+      
+    "Chest_Breast_Size":
+      max_safe_value: 0.85
+      collision_zones: ["arms_torso"]
+      interaction_morphs:  # Other morphs that affect this one's safety
+        - "Arms_TricepSize"
+        - "Fat_FlabbyArmsBicepArea"
+  
+  # Performance settings
+  performance:
+    use_multiprocessing: false  # Use multiple cores (experimental)
+    cache_bvh_tree: true  # Cache BVH tree between operations
+    max_vertices_per_chunk: 10000  # Process vertices in chunks
+    
+  # Debug and visualization
+  debug:
+    enabled: false
+    visualize_penetrations: false  # Add debug objects at penetration points
+    log_corrections: true  # Log correction operations
+    performance_profiling: false  # Enable performance profiling
+    
+  # Integration with existing systems
+  integration:
+    charmorph_hooks: true  # Hook into CharMorph morph application
+    rigify_constraints: true  # Respect Rigify constraint limits
+    animation_constraints: true  # Apply during animation playback
+    
+# Zone vertex groups mapping (maps CharMorph vertex groups to collision zones)
+vertex_group_mapping:
+  # Torso groups
+  chest: ["chest", "breast", "ribs"]
+  spine: ["spine", "back"]
+  pelvis: ["pelvis", "hips", "butt"]
+  stomach: ["stomach", "abs", "waist"]
+  
+  # Arm groups
+  upper_arm: ["upper_arm", "shoulder", "bicep", "tricep"]
+  forearm: ["forearm", "elbow"]
+  hand: ["hand", "finger", "thumb", "wrist"]
+  
+  # Leg groups
+  thigh: ["thigh", "quad", "hamstring"]
+  shin: ["shin", "calf", "knee"]
+  foot: ["foot", "toe", "ankle"]
+  
+  # Head groups
+  head: ["head", "skull", "forehead"]
+  neck: ["neck", "throat"]
+  face: ["face", "cheek", "nose", "eye"]
+  jaw: ["jaw", "chin"]
+  tongue: ["tongue"]
+  lips: ["lips", "mouth"]
+
+# Morph interaction rules
+morph_interactions:
+  # Define how different morphs interact with collision zones
+  body_fat_morphs:
+    - "Fat_Stomach"
+    - "Fat_Butt" 
+    - "Fat_LoveHandles"
+    - "Fat_Hips"
+  
+  muscle_morphs:
+    - "Muscle_Chest"
+    - "Muscle_Bicep"
+    - "Muscle_Shoulders"
+    
+  interaction_rules:
+    - condition: "any(body_fat_morphs) > 0.5 and any(muscle_morphs) > 0.7"
+      action: "reduce_collision_threshold"
+      zones: ["arms_torso"]
+      threshold_multiplier: 1.5
